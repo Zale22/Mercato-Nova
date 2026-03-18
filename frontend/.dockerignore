@@ -1,0 +1,8 @@
+node_modules
+dist
+.angular
+npm-debug.log
+frontend.log
+frontend.err
+static-server.log
+static-server.err

@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "name": "Smartphone X",
+    "description": "Un potente smartphone di ultima generazione.",
+    "price": 799.99,
+    "image": "https://via.placeholder.com/150"
+  },
+  {
+    "id": 2,
+    "name": "Laptop Pro",
+    "description": "Ideale per il lavoro e il gaming.",
+    "price": 1299.00,
+    "image": "https://via.placeholder.com/150"
+  },
+  {
+    "id": 3,
+    "name": "Cuffie Wireless",
+    "description": "Suono cristallino e cancellazione del rumore.",
+    "price": 199.50,
+    "image": "https://via.placeholder.com/150"
+  }
+]

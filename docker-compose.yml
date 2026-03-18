@@ -1,0 +1,76 @@
+services:
+  db:
+    image: mysql:8.4
+    container_name: ecommerce-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: testdb
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    ports:
+      - "3306:3306"
+
+  backend:
+    build:
+      context: ./backend
+    container_name: ecommerce-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: testdb
+      JWT_SECRET: mock-test-secret
+      PASSWORD_PEPPER: mock-test-pepper
+      JWT_EXPIRES_IN: 1h
+      BCRYPT_ROUNDS: 10
+      FREE_IMAGE_PROVIDER_URL: https://image.pollinations.ai/prompt
+      FREE_IMAGE_PROVIDER_TOKEN: ""
+      FREE_IMAGE_MODEL: flux
+      FREE_IMAGE_WIDTH: 1024
+      FREE_IMAGE_HEIGHT: 1024
+      MAIL_MODE: log
+      RESEND_API_KEY: ""
+      MAIL_FROM: onboarding@resend.dev
+      APP_BASE_URL: http://localhost:4200
+      EMAIL_VERIFICATION_TTL_MINUTES: 10
+      EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS: 60
+      EMAIL_VERIFICATION_MAX_ATTEMPTS: 5
+      CORS_ORIGIN: http://localhost:4200,http://127.0.0.1:4200
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:3000/').then((res) => process.exit(res.ok ? 0 : 1)).catch(() => process.exit(1))\""
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    ports:
+      - "3000:3000"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: ecommerce-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "4200:80"
+
+volumes:
+  mysql_data:

@@ -1,0 +1,167 @@
+<section class="page-header">
+  <div>
+    <h2>{{ manageMode ? 'Gestione prodotti' : (userPromotionsMode ? 'Promozioni attive' : 'Catalogo prodotti') }}</h2>
+    <p *ngIf="manageMode">Area amministrativa con stock, tag, colore, materiale e filtri live.</p>
+    <p *ngIf="userPromotionsMode">Vista dedicata agli articoli con sconto attivo, disponibile solo per utenti standard.</p>
+    <p *ngIf="!manageMode && !userPromotionsMode">Catalogo con ricerca live, filtri avanzati e disponibilita aggiornata.</p>
+  </div>
+
+  <a *ngIf="!manageMode && !auth.isLoggedIn()" class="manage-link" routerLink="/login">Accedi per gestire</a>
+</section>
+
+<section class="filter-bar">
+  <input type="text" [formControl]="filtersForm.controls.q" placeholder="Cerca per nome o descrizione">
+  <label class="checkbox-inline" *ngIf="!userPromotionsMode">
+    <input type="checkbox" [formControl]="filtersForm.controls.discounted">
+    Solo scontati
+  </label>
+</section>
+
+<section class="advanced-filters">
+  <div class="filter-group" *ngIf="tags.length">
+    <p>Categorie</p>
+    <label class="tag-chip" *ngFor="let tag of tags">
+      <input type="checkbox" [checked]="(filtersForm.value.tagIds || []).includes(tag.id)" (change)="toggleMultiValue('tagIds', tag.id, $any($event.target).checked)">
+      <span>{{ tag.name }}</span>
+    </label>
+  </div>
+
+  <div class="filter-group" *ngIf="colors.length">
+    <p>Colori</p>
+    <label class="tag-chip" *ngFor="let color of colors">
+      <input type="checkbox" [checked]="(filtersForm.value.colorIds || []).includes(color.id)" (change)="toggleMultiValue('colorIds', color.id, $any($event.target).checked)">
+      <span>{{ color.name }}</span>
+    </label>
+  </div>
+
+  <div class="filter-group" *ngIf="materials.length">
+    <p>Materiali</p>
+    <label class="tag-chip" *ngFor="let material of materials">
+      <input type="checkbox" [checked]="(filtersForm.value.materialIds || []).includes(material.id)" (change)="toggleMultiValue('materialIds', material.id, $any($event.target).checked)">
+      <span>{{ material.name }}</span>
+    </label>
+  </div>
+</section>
+
+<section *ngIf="manageMode" class="admin-panel">
+  <form [formGroup]="productForm" (ngSubmit)="onSubmit()" class="product-form">
+    <h3>{{ editingProductId ? 'Modifica prodotto' : 'Nuovo prodotto' }}</h3>
+
+    <div class="form-grid">
+      <label>Nome<input type="text" formControlName="name"></label>
+      <label>Prezzo base<input type="number" min="0.01" step="0.01" formControlName="price"></label>
+      <label>Stock disponibile<input type="number" min="0" step="1" formControlName="stock"></label>
+      <label>Colore
+        <select formControlName="colorId">
+          <option [ngValue]="null">Seleziona colore</option>
+          <option *ngFor="let color of colors" [ngValue]="color.id">{{ color.name }}</option>
+        </select>
+      </label>
+      <label>Materiale
+        <select formControlName="materialId">
+          <option [ngValue]="null">Seleziona materiale</option>
+          <option *ngFor="let material of materials" [ngValue]="material.id">{{ material.name }}</option>
+        </select>
+      </label>
+    </div>
+
+    <label>Descrizione<textarea rows="4" formControlName="description"></textarea></label>
+
+    <div class="tag-box" *ngIf="tags.length">
+      <p>Tag prodotto</p>
+      <label class="tag-chip" *ngFor="let tag of tags">
+        <input type="checkbox" [checked]="(productForm.value.tagIds || []).includes(tag.id)" (change)="toggleProductTag(tag.id, $any($event.target).checked)">
+        <span>{{ tag.name }}</span>
+      </label>
+    </div>
+
+    <label>Immagine prodotto<input type="file" accept="image/*" (change)="onImageSelected($event)"></label>
+
+    <div class="ai-actions">
+      <button type="button" class="secondary" (click)="generateImageWithAi()" [disabled]="imageGenerationLoading">
+        {{ imageGenerationLoading ? 'Generazione in corso...' : 'Genera immagine con AI' }}
+      </button>
+      <span>Usa nome e descrizione gia inseriti per creare automaticamente la foto prodotto.</span>
+    </div>
+
+    <p *ngIf="imageGenerationError" class="error-message inline-error">{{ imageGenerationError }}</p>
+
+    <div class="image-preview" *ngIf="imagePreview">
+      <img [src]="imagePreview" alt="Anteprima prodotto">
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" [disabled]="productForm.invalid">{{ editingProductId ? 'Salva modifiche' : 'Crea prodotto' }}</button>
+      <button *ngIf="editingProductId" type="button" class="secondary" (click)="cancelEdit()">Annulla</button>
+    </div>
+  </form>
+
+  <div class="catalog-forms">
+    <form [formGroup]="colorForm" (ngSubmit)="createColor()" class="mini-form">
+      <h4>Nuovo colore</h4>
+      <input type="text" formControlName="name" placeholder="Nome colore">
+      <input type="text" formControlName="hex" placeholder="#RRGGBB facoltativo">
+      <button type="submit" class="secondary" [disabled]="colorForm.invalid">Aggiungi colore</button>
+    </form>
+
+    <form [formGroup]="materialForm" (ngSubmit)="createMaterial()" class="mini-form">
+      <h4>Nuovo materiale</h4>
+      <input type="text" formControlName="name" placeholder="Nome materiale">
+      <button type="submit" class="secondary" [disabled]="materialForm.invalid">Aggiungi materiale</button>
+    </form>
+  </div>
+</section>
+
+<p *ngIf="loading" class="info-message">Caricamento prodotti...</p>
+<p *ngIf="error" class="error-message">{{ error }}</p>
+<p *ngIf="success" class="success-message">{{ success }}</p>
+<p *ngIf="cartNotice" class="info-message">{{ cartNotice }}</p>
+<p *ngIf="!loading && !error && !products.length" class="info-message">Nessun prodotto disponibile.</p>
+
+<section class="product-grid" *ngIf="products.length">
+  <article class="product-card" *ngFor="let product of products">
+    <img [src]="product.image" [alt]="product.name">
+    <div class="card-top-actions" *ngIf="auth.hasRole('user')">
+      <button
+        type="button"
+        class="wishlist-heart"
+        [class.active]="wishlist.isWishlisted(product.id)"
+        (click)="toggleWishlist(product)"
+        [attr.aria-label]="wishlist.isWishlisted(product.id) ? 'Rimuovi dalla wishlist' : 'Aggiungi alla wishlist'"
+        [title]="wishlist.isWishlisted(product.id) ? 'Rimuovi dalla wishlist' : 'Aggiungi alla wishlist'"
+      >
+        ♥
+      </button>
+    </div>
+    <div class="card-body">
+      <h3>{{ product.name }}</h3>
+      <p>{{ product.description }}</p>
+      <div class="tag-row" *ngIf="product.tags.length">
+        <span class="tag-pill" *ngFor="let tag of product.tags">{{ tag.name }}</span>
+      </div>
+      <div class="meta-row">
+        <span *ngIf="product.color">{{ product.color.name }}</span>
+        <span *ngIf="product.material">{{ product.material.name }}</span>
+        <span [class.out-of-stock]="!product.isAvailable">Stock: {{ product.stock }}</span>
+      </div>
+      <div class="price-stack">
+        <p class="price">{{ displayPrice(product) | currency:'EUR' }}</p>
+        <p *ngIf="product.hasActiveDiscount" class="original-price">
+          {{ product.originalPrice | currency:'EUR' }} · -{{ product.discountPercentage }}%
+        </p>
+      </div>
+      <app-star-rating *ngIf="product.reviewCount" [value]="product.averageRating" [count]="product.reviewCount" [showCount]="true" [compact]="true"></app-star-rating>
+    </div>
+
+    <div class="card-actions user-actions" *ngIf="auth.hasRole('user')">
+      <button type="button" class="secondary" (click)="openDetails(product)">Maggiori info</button>
+      <button *ngIf="auth.hasRole('user')" type="button" class="purchase" (click)="addToCart(product)" [disabled]="!product.isAvailable">Aggiungi al carrello</button>
+    </div>
+    <div class="card-actions admin-actions" *ngIf="auth.hasRole('superadmin', 'admin')">
+      <button *ngIf="auth.hasRole('superadmin', 'admin')" type="button" (click)="goToManage(product)">Modifica</button>
+      <button *ngIf="manageMode" type="button" class="danger" (click)="deleteProduct(product.id)">Elimina</button>
+    </div>
+  </article>
+</section>
+
+<app-product-modal [product]="selectedProduct" (close)="closeDetails()"></app-product-modal>
